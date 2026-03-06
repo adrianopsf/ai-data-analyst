@@ -37,8 +37,8 @@ The system follows an 8-skill pipeline architecture:
 
 ### Prerequisites
 - Python 3.11+
-- Docker & Docker Compose
 - [uv](https://docs.astral.sh/uv/) package manager
+- Docker & Docker Compose *(optional — only needed for PostgreSQL)*
 
 ### 1. Clone and Install
 
@@ -52,30 +52,56 @@ uv sync --all-groups
 
 ```bash
 cp .env.example .env
-# Edit .env with your LLM API key
 ```
 
-### 3. Start Database
+Edit `.env` and set your LLM API key:
+
+```env
+LLM_API_KEY=sk-your-openai-key-here
+```
+
+> **Note:** The LLM key is required for SQL generation and insight analysis.
+> Without it, the `/ask` endpoint will return an error at the SQL generation step.
+> All other endpoints (`/health`, `/schema`) and all tests work without a key.
+
+### 3. Choose Your Database
+
+**Option A — SQLite (simplest, no Docker needed):**
 
 ```bash
+# Set in .env:
+DATABASE_URL=sqlite:///crm_analytics.db
+```
+
+**Option B — PostgreSQL (production-like):**
+
+```bash
+# Set in .env:
+DATABASE_URL=postgresql://analyst:analyst@localhost:5432/crm_analytics
+
+# Start PostgreSQL:
 docker compose up db -d
 ```
 
-### 4. Seed Data
+### 4. Create Tables and Seed Data
 
 ```bash
 uv run python -m scripts.seed_db
 ```
 
-### 5. Run API
+This creates the schema and populates ~300 customers, ~53 products, and ~12,800 sales records.
+
+### 5. Run the API
 
 ```bash
 uv run uvicorn app.main:app --reload --port 8000
 ```
 
-API docs at http://localhost:8000/docs
+- API root: http://localhost:8000
+- Swagger docs: http://localhost:8000/docs
+- Health check: http://localhost:8000/api/v1/health
 
-### 6. Run Frontend (optional)
+### 6. Run the Frontend (optional)
 
 ```bash
 uv run streamlit run frontend/streamlit_app.py
@@ -83,27 +109,37 @@ uv run streamlit run frontend/streamlit_app.py
 
 Frontend at http://localhost:8501
 
+### 7. Run Tests
+
+```bash
+uv run pytest -v
+```
+
+Tests use SQLite automatically — no Docker or API key needed. All 63 tests should pass.
+
 ### Using Makefile
 
 ```bash
 make dev          # Install all dependencies
-make db-up        # Start PostgreSQL
+make db-up        # Start PostgreSQL (Docker)
 make seed         # Populate database
 make api          # Start API server
 make frontend     # Start Streamlit
 make test         # Run tests
-make reset        # Drop + recreate + reseed
+make reset        # Drop + recreate + reseed database
 ```
 
 ## Docker Compose (Full Stack)
 
 ```bash
 cp .env.example .env
+# Edit .env with your LLM_API_KEY
 docker compose up
 ```
 
 - API: http://localhost:8000
 - Frontend: http://localhost:8501
+- PostgreSQL: localhost:5432
 
 ## Running Tests
 
